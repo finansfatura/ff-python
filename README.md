@@ -237,6 +237,10 @@ oauth.revoke(stored_refresh_token)            # end the connection
 - `base_url` is the API host only (`https://api.finansfatura.com`) — paths are
   built by the client. Since 0.2.0 it no longer includes `/v1/invoicing`.
 
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
+
 ## Development
 
 ```bash
