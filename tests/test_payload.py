@@ -48,6 +48,20 @@ class TestPayload(unittest.TestCase):
         assert c["RecipientAlias"] == "urn:mail:defaultpk@example.com"
         assert c["Issuer"]["VKNorTCKN"] == "1234567801"
 
+    def test_transaction_header_id_and_default_alias(self):
+        lines = [{"title": "A", "qty": 1, "unit_price": 100.0, "vat_rate": 0.20}]
+        p = build_earsiv_payload(
+            recipient={"vkn_tckn": "11111111111", "title": "Ahmet"},
+            lines=lines,
+            transaction_header_id="9f1c2d3e-4a5b",
+        )
+        assert p["transaction_header_id"] == "9f1c2d3e-4a5b"
+        # empty alias is sent explicitly — that's what makes the server resolve it
+        assert p["canonical"]["RecipientAlias"] == ""
+        # omitted when unknown, so the server doesn't see a null sale id
+        bare = build_earsiv_payload(recipient={"vkn_tckn": "1"}, lines=lines)
+        assert "transaction_header_id" not in bare
+
 
 if __name__ == "__main__":
     unittest.main()

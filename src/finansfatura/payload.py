@@ -61,12 +61,22 @@ def _lines_and_totals(lines):
     return canon, totals
 
 
-def build_payload(document_type, recipient, lines, *, issuer=None,
-                  recipient_alias=None, invoice_type_code="SATIS", note=None):
+def build_payload(document_type, recipient, lines, *, transaction_header_id=None,
+                  issuer=None, recipient_alias="", invoice_type_code="SATIS",
+                  note=None):
     """Generic builder. ``recipient``/``issuer`` are dicts with ``vkn_tckn`` +
     optional ``title``/``address``/``tax_office``/``email``/``phone``. ``lines``
     are dicts with ``title``/``qty``/``unit_price``/``vat_rate`` (+ optional
     ``product_code``/``unit_code``).
+
+    Pass ``transaction_header_id`` — the ``transaction_id`` returned by
+    :meth:`~finansfatura.FinansfaturaClient.create_order`. Without it the invoice
+    is attached to no sale: it stays out of the turnover report, the current
+    account and stock.
+
+    Leave ``recipient_alias`` empty unless you know the mailbox handle: the
+    server looks the VKN up at GİB and upgrades ``EARSIV`` to ``EFATURA`` (with
+    the right alias) when the recipient turns out to be registered.
 
     Do NOT pass ``issuer`` in production — the server fills seller identity from
     the company profile. It exists only for testing before the profile VKN is set.
@@ -76,26 +86,31 @@ def build_payload(document_type, recipient, lines, *, issuer=None,
         "DocumentType": document_type,
         "InvoiceTypeCode": invoice_type_code,
         "Currency": "TRY",
+        "RecipientAlias": recipient_alias or "",
         "Recipient": _party(recipient),
         "Lines": canon_lines,
         "Totals": totals,
     }
     if issuer is not None:
         canonical["Issuer"] = _party(issuer)
-    if recipient_alias:
-        canonical["RecipientAlias"] = recipient_alias
     if note:
         canonical["Note"] = note
-    return {"document_type": document_type, "canonical": canonical}
+    payload = {"document_type": document_type, "canonical": canonical}
+    if transaction_header_id:
+        payload["transaction_header_id"] = transaction_header_id
+    return payload
 
 
 def build_earsiv_payload(recipient, lines, **kwargs):
-    """e-Arşiv (final consumer / non-registered recipient — TCKN is fine)."""
+    """e-Arşiv (final consumer / non-registered recipient — TCKN is fine).
+
+    The safe default for e-commerce: if the buyer turns out to be a registered
+    e-Fatura taxpayer, the server upgrades the document for you."""
     return build_payload("EARSIV", recipient, lines, **kwargs)
 
 
-def build_efatura_payload(recipient, lines, recipient_alias, **kwargs):
-    """e-Fatura (GİB-registered recipient). ``recipient_alias`` is required — the
-    mailbox handle GİB routes by (resolve it via a recipient lookup first)."""
+def build_efatura_payload(recipient, lines, recipient_alias="", **kwargs):
+    """e-Fatura (GİB-registered recipient). ``recipient_alias`` is optional — the
+    server resolves the mailbox handle from the VKN when you leave it empty."""
     return build_payload("EFATURA", recipient, lines,
                          recipient_alias=recipient_alias, **kwargs)
