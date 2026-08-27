@@ -26,7 +26,7 @@ from .oauth import (
 )
 from .payload import build_earsiv_payload, build_efatura_payload, build_payload
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 __all__ = [
     "FinansfaturaClient",

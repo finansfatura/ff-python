@@ -39,6 +39,14 @@ class FakeSession:
         return self.resp
 
 
+def _order(**over):
+    """A minimally valid order: id, one line, and a buyer that names the cari."""
+    return {"external_id": "ORD-1",
+            "buyer": {"title": "Ahmet Yılmaz", "tckn": "11111111111"},
+            "lines": [{"title": "A", "quantity": 1, "unit_price": 120.0, "vat_rate": 20}],
+            **over}
+
+
 class TestClient(unittest.TestCase):
     def test_issue_sets_idempotency_header_and_returns_json(self):
         resp = FakeResp(200, {"invoice_id": "abc", "status": "QUEUED"})
@@ -85,11 +93,27 @@ class TestClient(unittest.TestCase):
         sess = FakeSession(FakeResp(201, {"imported": True, "transaction_id": "t-1"}))
         ff = FinansfaturaClient(api_key="ff_live_x", session=sess)
 
-        out = ff.create_order({"external_id": "ORD-1", "lines": []})
+        out = ff.create_order(_order())
 
         assert out["transaction_id"] == "t-1"
         method, url, _ = sess.calls[0]
         assert method == "POST" and url.endswith("/v1/integrations/orders")
+
+    def test_create_order_requires_a_buyer_to_hang_the_cari_off(self):
+        sess = FakeSession(FakeResp(201, {}))
+        ff = FinansfaturaClient(api_key="ff_live_x", session=sess)
+
+        for bad in ({"external_id": "", "lines": [{}], "buyer": {"title": "A"}},
+                    _order(lines=[]),
+                    _order(buyer=None),
+                    _order(buyer={"email": "a@b.c"})):
+            with self.assertRaises(ValueError):
+                ff.create_order(bad)
+        # rejected before the request — no round trip burned on a known-bad body
+        assert sess.calls == []
+        # contact_name stands in for title: it is what names the cari
+        ff.create_order(_order(buyer={"contact_name": "Ahmet Yılmaz"}))
+        assert len(sess.calls) == 1
 
     def test_order_status_joins_ids_and_caps_at_50(self):
         sess = FakeSession(FakeResp(200, {"statuses": []}))
@@ -111,13 +135,13 @@ class TestClient(unittest.TestCase):
         ff = FinansfaturaClient(api_key="ff_live_x",
                                 session=FakeSession(FakeResp(429, {"message": "slow down"})))
         with self.assertRaises(RateLimitError) as ctx:
-            ff.create_order({})
+            ff.create_order(_order())
         assert ctx.exception.retryable is True
 
         ff = FinansfaturaClient(api_key="ff_live_x",
                                 session=FakeSession(FakeResp(400, {"message": "validation error"})))
         with self.assertRaises(Exception) as ctx:
-            ff.create_order({})
+            ff.create_order(_order())
         assert ctx.exception.retryable is False
 
 

@@ -69,10 +69,14 @@ def build_payload(document_type, recipient, lines, *, transaction_header_id=None
     are dicts with ``title``/``qty``/``unit_price``/``vat_rate`` (+ optional
     ``product_code``/``unit_code``).
 
-    Pass ``transaction_header_id`` — the ``transaction_id`` returned by
-    :meth:`~finansfatura.FinansfaturaClient.create_order`. Without it the invoice
-    is attached to no sale: it stays out of the turnover report, the current
-    account and stock.
+    ``transaction_header_id`` is REQUIRED — the ``transaction_id`` returned by
+    :meth:`~finansfatura.FinansfaturaClient.create_order`. Every document hangs
+    off a sale: that is what feeds the turnover report, the current account and
+    stock. The server rejects a sale-less document for API clients too; this
+    raises before the request so you don't burn a round trip.
+
+    The one exception is a refund (``invoice_type_code="IADE"``): attaching it to
+    the sale would count that sale twice, so it is issued unattached.
 
     Leave ``recipient_alias`` empty unless you know the mailbox handle: the
     server looks the VKN up at GİB and upgrades ``EARSIV`` to ``EFATURA`` (with
@@ -81,6 +85,11 @@ def build_payload(document_type, recipient, lines, *, transaction_header_id=None
     Do NOT pass ``issuer`` in production — the server fills seller identity from
     the company profile. It exists only for testing before the profile VKN is set.
     """
+    if not transaction_header_id and str(invoice_type_code).upper() != "IADE":
+        raise ValueError(
+            "transaction_header_id is required — create the sale first with "
+            "create_order() and pass its transaction_id"
+        )
     canon_lines, totals = _lines_and_totals(lines)
     canonical = {
         "DocumentType": document_type,
