@@ -40,7 +40,7 @@ class FakeSession:
 
 
 def _order(**over):
-    """A minimally valid order: id, one line, and a buyer that names the cari."""
+    """A minimally valid order: id, one line, and a buyer that names the recipient."""
     return {"external_id": "ORD-1",
             "buyer": {"title": "Ahmet Yılmaz", "tckn": "11111111111"},
             "lines": [{"title": "A", "quantity": 1, "unit_price": 120.0, "vat_rate": 20}],
@@ -99,7 +99,7 @@ class TestClient(unittest.TestCase):
         method, url, _ = sess.calls[0]
         assert method == "POST" and url.endswith("/v1/integrations/orders")
 
-    def test_create_order_requires_a_buyer_to_hang_the_cari_off(self):
+    def test_create_order_requires_a_buyer_to_name_the_recipient(self):
         sess = FakeSession(FakeResp(201, {}))
         ff = FinansfaturaClient(api_key="ff_live_x", session=sess)
 
@@ -111,7 +111,7 @@ class TestClient(unittest.TestCase):
                 ff.create_order(bad)
         # rejected before the request — no round trip burned on a known-bad body
         assert sess.calls == []
-        # contact_name stands in for title: it is what names the cari
+        # contact_name stands in for title: it is what names the recipient
         ff.create_order(_order(buyer={"contact_name": "Ahmet Yılmaz"}))
         assert len(sess.calls) == 1
 

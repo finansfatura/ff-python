@@ -24,8 +24,8 @@ The integration is two steps: create the sale, then invoice it.
     result = ff.issue_invoice(payload, idempotency_key="ORD-1042")
 
 The order of the two is fixed and neither half is optional in the sense of being
-skippable mid-flow: the sale needs a ``buyer`` (it becomes the current account —
-"cari" — the sale hangs off), and the document needs the sale's
+skippable mid-flow: the sale needs a ``buyer`` (it becomes the document's billing
+recipient, copied onto the sale), and the document needs the sale's
 ``transaction_id``. Issuing the document at all is still your call: leave it out
 and the company invoices its sales from the panel.
 """
@@ -92,12 +92,18 @@ class FinansfaturaClient:
 
         ``order`` needs ``external_id`` (your stable order id — resending it
         never duplicates the sale), at least one line, and a ``buyer``. The buyer
-        becomes the current account ("cari") the sale is booked against: we match
-        an existing one on ``tax_number`` → ``tckn`` → ``email`` → ``title``, in
-        that order, and create one when nothing matches. Hence ``title`` (or
-        ``contact_name``) is required — it is the name the cari gets. ``tckn`` /
-        ``tax_number`` are not: send them when the channel has them, and the
-        matching gets stronger.
+        is copied onto the sale as the document's billing recipient — no current
+        account ("cari") is created. Hence ``title`` (or ``contact_name``) is
+        required: it is the name the document is issued to.
+
+        The rest is optional but each field lands somewhere on the document:
+        ``tckn`` / ``tax_number`` (one identity field there — ``tax_number``
+        wins if you send both), ``tax_office``, ``address``, ``phone``, and
+        ``email``. Send the identity when your channel has it: without it a
+        registered e-Fatura recipient cannot be looked up at GİB. Send the
+        e-mail too — on an e-Arşiv document GİB's mandatory delivery-type field
+        is derived from it (``ELEKTRONIK`` with an address, ``KAGIT``
+        without).
 
         Prices here are **KDV-inclusive** and ``vat_rate`` is a percentage
         (``20``) — the opposite of the invoice payload, which is KDV-exclusive
@@ -209,8 +215,9 @@ def _validate_order(order):
     buyer = order.get("buyer") or {}
     if not buyer:
         raise ValueError(
-            "order['buyer'] is required — the sale is booked against a cari, "
-            "which is resolved from the buyer"
+            "order['buyer'] is required — it is the document's billing recipient"
         )
     if not (buyer.get("title") or "").strip() and not (buyer.get("contact_name") or "").strip():
-        raise ValueError("order['buyer'] needs 'title' (or 'contact_name') — it names the cari")
+        raise ValueError(
+            "order['buyer'] needs 'title' (or 'contact_name') — it names the recipient"
+        )
