@@ -122,6 +122,36 @@ class FinansfaturaClient:
         )
         return self._handle(resp).json()
 
+
+    def refund(self, refund):
+        """POST /v1/integrations/refunds — send a refund.
+
+        A refund is its OWN document (an ``IADE`` invoice) with its own
+        idempotency key, and it is deliberately not attached to the sale —
+        attaching it would count the sale twice.
+
+        ``refund`` needs ``external_id`` (your stable refund id — resending it
+        never duplicates), ``order_external_id`` (the sale it refunds), at least
+        one line and a ``buyer``. Lines carry POSITIVE amounts: the document
+        type, not the sign, says it is a refund. Prices are KDV-INCLUSIVE and
+        ``vat_rate`` is a percentage, exactly as in :meth:`create_order`.
+
+        A refund of a foreign-currency sale still needs the rate; send the same
+        ``exchange_rate`` the sale carried, or the document cannot be issued.
+        """
+        for required in ("external_id", "order_external_id"):
+            if not refund.get(required):
+                raise ValueError(f"{required} is required")
+        if not refund.get("lines"):
+            raise ValueError("at least one line is required")
+        resp = self.session.post(
+            f"{self.base}/v1/integrations/refunds",
+            json=refund,
+            headers=self._headers(),
+            timeout=self.timeout,
+        )
+        return self._handle(resp).json()
+
     def order_status(self, provider, external_ids):
         """GET /v1/integrations/:provider/orders/status — bulk invoice status.
 

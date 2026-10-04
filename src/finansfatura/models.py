@@ -42,3 +42,10 @@ class Line:
     vat_rate: float
     product_code: str = ""
     unit_code: str = "C62"
+    # TEVKİFAT — kod yeterli; oranı sunucu koddan türetir (yasal oran sabittir).
+    withholding_code: str = ""
+    withholding_name: str = ""
+    # ÖZEL MATRAH — KDV'nin hesaplanacağı taban, satırın net tutarından farklıysa.
+    tax_base_amount: float = 0
+    tax_base_code: str = ""
+    tax_base_reason: str = ""
